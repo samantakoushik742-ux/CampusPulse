@@ -7,7 +7,7 @@ import {
   Coffee,
   GraduationCap,
   Layers,
-  Monitor,
+  ExternalLink,
   Moon,
   Sun,
   Ticket,
@@ -57,7 +57,6 @@ interface LayoutShellProps {
   onAppChange: (app: SubAppId) => void;
   profile: StudentProfile;
   onProfileChange: (p: StudentProfile) => void;
-  onOpenKiosk: () => void;
   children: React.ReactNode;
 }
 
@@ -68,7 +67,6 @@ export function LayoutShell({
   onAppChange,
   profile,
   onProfileChange,
-  onOpenKiosk,
   children,
 }: LayoutShellProps) {
   const { rendered, toggle } = useColorScheme();
@@ -132,16 +130,19 @@ export function LayoutShell({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenKiosk}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border cursor-pointer"
-            style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}
-            title="Open Fullscreen TV Queue Kiosk (/display)"
-          >
-            <Monitor size={14} strokeWidth={1.5} />
-            <span>TV Kiosk</span>
-          </button>
+          {isAuthority && (
+            <a
+              href="/display"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border no-underline"
+              style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}
+              title="Open fullscreen corridor display in a new tab"
+            >
+              <span>Open TV Display (/display)</span>
+              <ExternalLink size={12} strokeWidth={1.5} />
+            </a>
+          )}
 
           <button
             type="button"

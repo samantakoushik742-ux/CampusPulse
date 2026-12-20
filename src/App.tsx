@@ -28,16 +28,6 @@ function AppInner() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const openKiosk = () => {
-    window.history.pushState({}, '', '/display');
-    setKioskMode(true);
-  };
-
-  const exitKiosk = () => {
-    window.history.pushState({}, '', '/');
-    setKioskMode(false);
-  };
-
   const handleRoleChange = (nextRole: AppRole) => {
     setRole(nextRole);
     const meta = ROLES.find((r) => r.id === nextRole);
@@ -45,7 +35,7 @@ function AppInner() {
   };
 
   if (kioskMode) {
-    return <KioskDisplay onExit={exitKiosk} />;
+    return <KioskDisplay />;
   }
 
   return (
@@ -56,14 +46,12 @@ function AppInner() {
       onAppChange={setActiveApp}
       profile={profile}
       onProfileChange={setProfile}
-      onOpenKiosk={openKiosk}
     >
       {activeApp === 'queues' && (
         <QueuesApp
           role={role}
           onRoleChange={handleRoleChange}
           onNavigate={setActiveApp}
-          onOpenKiosk={openKiosk}
           profile={profile}
         />
       )}

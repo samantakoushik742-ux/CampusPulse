@@ -5,7 +5,6 @@ import {
   Clock,
   CloudOff,
   History,
-  Monitor,
   QrCode,
   RefreshCw,
   ScanLine,
@@ -105,13 +104,11 @@ export function QueuesApp({
   role,
   onRoleChange,
   onNavigate,
-  onOpenKiosk,
   profile,
 }: {
   role: AppRole;
   onRoleChange: (r: AppRole) => void;
   onNavigate: (app: SubAppId) => void;
-  onOpenKiosk: () => void;
   profile: StudentProfile;
 }) {
   const { notify } = useToast();
@@ -485,14 +482,6 @@ export function QueuesApp({
               <span>Scan Desk QR</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onOpenKiosk}
-            className="cp-btn cp-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5"
-          >
-            <Monitor size={14} strokeWidth={1.5} />
-            <span>TV Kiosk</span>
-          </button>
           <button
             type="button"
             onClick={loadData}
