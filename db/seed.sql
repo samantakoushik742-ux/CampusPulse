@@ -2,22 +2,30 @@
 -- Safe to re-run (INSERT OR REPLACE)
 
 -- ==========================================
--- 1. QUEUES
+-- 1. QUEUES (Aligned strictly with active CampusPulse departments)
 -- ==========================================
+DELETE FROM queues_tokens WHERE counter_id IN ('qc-admin', 'qc-idcard', 'qc-hostel') OR id IN ('qt-105', 'qt-106');
+DELETE FROM queues_counters WHERE id IN ('qc-admin', 'qc-idcard', 'qc-hostel');
+
 INSERT OR REPLACE INTO queues_counters (id, name, department, location, prefix, current_token, last_issued, avg_service_mins, status, qr_code) VALUES
-('qc-admin', 'Admin & Bonafide Desk', 'Student Section', 'Block A · Ground Floor', 'A', 'A-014', 18, 4, 'open', 'CP-DESK:qc-admin'),
-('qc-idcard', 'ID Card & Smart Pass', 'IT Cell', 'Block A · Room 104', 'I', 'I-007', 10, 5, 'open', 'CP-DESK:qc-idcard'),
-('qc-hostel', 'Hostel Allotment & Mess', 'Hostel Office', 'Hostel Block · Reception', 'H', 'H-011', 14, 6, 'open', 'CP-DESK:qc-hostel'),
-('qc-exam', 'Exam Cell Verification', 'Controller of Exams', 'Admin Wing · Window 2', 'E', 'E-022', 26, 3, 'open', 'CP-DESK:qc-exam');
+('qc-accounts', 'Accounts & Scholarships', 'Accounts & Aid', 'Admin Wing · Window W-03', 'S', 'S-014', 16, 5, 'open', 'CP-DESK:qc-accounts'),
+('qc-exam', 'Exam Cell Verification', 'Accounts & Exams', 'Admin Wing · Window W-02', 'E', 'E-022', 24, 3, 'open', 'CP-DESK:qc-exam'),
+('qc-library', 'Library Desk', 'Central Library', 'Library Block · Issue Counter', 'L', 'L-008', 11, 4, 'open', 'CP-DESK:qc-library'),
+('qc-canteen', 'Canteen Pickup', 'Campus Canteen', 'Main Canteen · Counter 1', 'C', 'C-041', 42, 2, 'open', 'CP-DESK:qc-canteen');
 
 INSERT OR REPLACE INTO queues_tokens (id, counter_id, token_number, student_roll, student_name, purpose, priority, status, token_date, booked_at, checked_in_at, served_at, completed_at) VALUES
-('qt-101', 'qc-admin', 'A-014', 'ECE-2025-019', 'Riya Nair', 'Bonafide Certificate for Passport', 'normal', 'serving', date('now'), datetime('now', '-18 minutes'), datetime('now', '-10 minutes'), datetime('now', '-3 minutes'), NULL),
-('qt-102', 'qc-admin', 'A-015', 'CSE-2026-042', 'Aarav Sharma', 'Internship NOC Stamp', 'normal', 'checked_in', date('now'), datetime('now', '-14 minutes'), datetime('now', '-4 minutes'), NULL, NULL),
-('qt-103', 'qc-admin', 'A-016', 'ME-2025-088', 'Kabir Verma', 'Railway Concession Form', 'normal', 'waiting', date('now'), datetime('now', '-11 minutes'), NULL, NULL, NULL),
-('qt-104', 'qc-admin', 'A-017', 'IT-2027-011', 'Ananya Iyer', 'Character Certificate', 'pwd', 'waiting', date('now'), datetime('now', '-8 minutes'), NULL, NULL, NULL),
-('qt-105', 'qc-exam', 'E-022', 'CSE-2024-103', 'Rohan Kulkarni', 'Transcript Attestation', 'normal', 'serving', date('now'), datetime('now', '-22 minutes'), datetime('now', '-9 minutes'), datetime('now', '-2 minutes'), NULL),
-('qt-106', 'qc-exam', 'E-023', 'EEE-2026-054', 'Meera Krishnan', 'Revaluation Form Receipt', 'normal', 'waiting', date('now'), datetime('now', '-7 minutes'), NULL, NULL, NULL),
-('qt-107', 'qc-idcard', 'I-008', 'CSE-2026-042', 'Aarav Sharma', 'RFID Library Activation', 'normal', 'waiting', date('now'), datetime('now', '-5 minutes'), NULL, NULL, NULL);
+('qt-201', 'qc-accounts', 'S-014', 'ECE-2025-019', 'Riya Nair', 'AICTE Pragati Sanction Letter', 'normal', 'serving', date('now'), datetime('now', '-18 minutes'), datetime('now', '-10 minutes'), datetime('now', '-3 minutes'), NULL),
+('qt-202', 'qc-accounts', 'S-015', 'CSE-2026-042', 'Aarav Sharma', 'State Scholarship Grade Card Verification', 'normal', 'checked_in', date('now'), datetime('now', '-14 minutes'), datetime('now', '-4 minutes'), NULL, NULL),
+('qt-203', 'qc-accounts', 'S-016', 'ME-2025-088', 'Kabir Verma', 'Semester Fee Receipt Stamp', 'normal', 'waiting', date('now'), datetime('now', '-9 minutes'), NULL, NULL, NULL),
+('qt-204', 'qc-exam', 'E-022', 'CSE-2024-103', 'Rohan Kulkarni', 'Transcript Attestation', 'normal', 'serving', date('now'), datetime('now', '-22 minutes'), datetime('now', '-9 minutes'), datetime('now', '-2 minutes'), NULL),
+('qt-205', 'qc-exam', 'E-023', 'EEE-2026-054', 'Meera Krishnan', 'Revaluation Form Receipt', 'normal', 'checked_in', date('now'), datetime('now', '-11 minutes'), datetime('now', '-3 minutes'), NULL, NULL),
+('qt-206', 'qc-exam', 'E-024', 'IT-2027-011', 'Ananya Iyer', 'Exam Hall Ticket Correction', 'pwd', 'waiting', date('now'), datetime('now', '-7 minutes'), NULL, NULL, NULL),
+('qt-207', 'qc-library', 'L-008', 'ME-2025-088', 'Kabir Verma', 'Book Issue', 'normal', 'serving', date('now'), datetime('now', '-12 minutes'), datetime('now', '-6 minutes'), datetime('now', '-2 minutes'), NULL),
+('qt-208', 'qc-library', 'L-009', 'CSE-2026-042', 'Aarav Sharma', 'Book Issue', 'normal', 'waiting', date('now'), datetime('now', '-8 minutes'), NULL, NULL, NULL),
+('qt-211', 'qc-library', 'L-010', 'ECE-2025-019', 'Riya Nair', 'Book Return', 'normal', 'waiting', date('now'), datetime('now', '-6 minutes'), NULL, NULL, NULL),
+('qt-212', 'qc-library', 'L-011', 'IT-2027-011', 'Ananya Iyer', 'Re-issue / Fine', 'normal', 'waiting', date('now'), datetime('now', '-4 minutes'), NULL, NULL, NULL),
+('qt-209', 'qc-canteen', 'C-041', 'CSE-2026-042', 'Aarav Sharma', 'Group Order Pickup (2× Dosa, 3× Coffee)', 'normal', 'serving', date('now'), datetime('now', '-8 minutes'), datetime('now', '-4 minutes'), datetime('now', '-1 minutes'), NULL),
+('qt-210', 'qc-canteen', 'C-042', 'ECE-2025-019', 'Riya Nair', 'Rajma Chawal + Adrak Chai Pickup', 'normal', 'checked_in', date('now'), datetime('now', '-4 minutes'), datetime('now', '-1 minutes'), NULL, NULL);
 
 -- ==========================================
 -- 2. CANTEEN

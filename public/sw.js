@@ -1,4 +1,4 @@
-const CACHE_NAME = 'campuspulse-v2';
+const CACHE_NAME = 'campuspulse-v6';
 const SHELL_ASSETS = ['/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {

@@ -45,7 +45,7 @@ export function useColorScheme() {
     const meta = document.querySelector('meta[name="color-scheme"]');
     if (meta) meta.setAttribute('content', pref);
     const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) themeMeta.setAttribute('content', rendered === 'dark' ? '#121314' : '#F7F6F2');
+    if (themeMeta) themeMeta.setAttribute('content', rendered === 'dark' ? '#1A1718' : '#FAF8F5');
   }, [pref, rendered]);
 
   const toggle = () => {

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowDownToLine,
+  ArrowRight,
   BellRing,
   CheckCircle2,
   Clock,
@@ -10,13 +12,17 @@ import {
   ScanLine,
   SkipForward,
   Ticket,
+  Users,
+  Volume2,
+  VolumeX,
+  Wrench,
   XCircle,
 } from 'lucide-react';
 import { apiFetch } from '../../shared/api';
 import { QrDisplayModal, QrScannerModal } from '../../shared/QrModal';
 import { StatusPill } from '../../shared/StatusPill';
 import { useToast } from '../../shared/ToastChime';
-import { type AppRole, ROLES, type StudentProfile, type SubAppId } from '../../shared/types';
+import { type AppRole, type StudentProfile, type SubAppId } from '../../shared/types';
 
 interface Counter {
   id: string;
@@ -51,19 +57,6 @@ interface QueueToken {
   completed_at?: string | null;
 }
 
-function formatUtcTimestamp(ts: string | null | undefined): string {
-  if (!ts) return '—';
-  const iso = ts.includes('T') || ts.endsWith('Z') ? ts : `${ts.replace(' ', 'T')}Z`;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return ts;
-  return d.toLocaleString([], {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 interface OverviewData {
   activeTokens: number;
   canteenCrowd: string;
@@ -81,6 +74,7 @@ interface PendingCheckin {
 }
 
 const OFFLINE_KEY = 'campuspulse_offline_checkins';
+const CHIME_KEY = 'campuspulse_chime_enabled';
 
 function readPendingCheckins(): PendingCheckin[] {
   try {
@@ -100,9 +94,34 @@ function writePendingCheckins(items: PendingCheckin[]) {
   }
 }
 
+function formatUtcTimestamp(ts: string | null | undefined): string {
+  if (!ts) return '—';
+  const iso = ts.includes('T') || ts.endsWith('Z') ? ts : `${ts.replace(' ', 'T')}Z`;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return ts;
+  return d.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getCounterTarget(counterId: string): { label: string; app: SubAppId | 'book' } {
+  switch (counterId) {
+    case 'qc-accounts':
+      return { label: 'Open Accounts', app: 'accounts' };
+    case 'qc-library':
+      return { label: 'Open Library', app: 'library' };
+    case 'qc-canteen':
+      return { label: 'Open Canteen', app: 'canteen' };
+    default:
+      return { label: 'Book Exam Token', app: 'book' };
+  }
+}
+
 export function QueuesApp({
   role,
-  onRoleChange,
   onNavigate,
   profile,
 }: {
@@ -120,11 +139,18 @@ export function QueuesApp({
   const [history, setHistory] = useState<QueueToken[]>([]);
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [boardTab, setBoardTab] = useState<'active' | 'history'>('active');
-  const [historyDept, setHistoryDept] = useState<string>('all');
-  const prevMyTokensRef = useRef<Map<string, string>>(new Map());
 
-  const [selectedCounter, setSelectedCounter] = useState('qc-admin');
+  const [boardTab, setBoardTab] = useState<'active' | 'history' | 'book'>('active');
+  const [historyDept, setHistoryDept] = useState<string>('all');
+  const [chimeEnabled, setChimeEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(CHIME_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+
+  const [selectedCounter, setSelectedCounter] = useState('qc-accounts');
   const [purpose, setPurpose] = useState('');
   const [priority, setPriority] = useState<'normal' | 'pwd' | 'urgent'>('normal');
   const [booking, setBooking] = useState(false);
@@ -135,6 +161,27 @@ export function QueuesApp({
   const [authorityScanAction, setAuthorityScanAction] = useState<'checkin' | 'complete'>('checkin');
   const [pendingCheckins, setPendingCheckins] = useState<PendingCheckin[]>(readPendingCheckins);
   const [syncingOffline, setSyncingOffline] = useState(false);
+
+  const prevMyTokensRef = useRef<Map<string, string>>(new Map());
+  const tabsRef = useRef<HTMLElement>(null);
+
+  const toggleChime = () => {
+    setChimeEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(CHIME_KEY, next ? 'on' : 'off');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const openBookTab = (counterId?: string) => {
+    if (counterId) setSelectedCounter(counterId);
+    setBoardTab('book');
+    setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -160,14 +207,13 @@ export function QueuesApp({
       const nextMyTokens = Array.isArray(qData?.myTokens) ? qData.myTokens : [];
       const nextHistory = Array.isArray(hData?.history) ? hData.history : [];
 
-      // Notify student immediately when a previously pinned active token gets completed
       if (!isAuthority && prevMyTokensRef.current.size > 0) {
         const currentIds = new Set(nextMyTokens.map((t) => t.id));
         for (const [prevId, prevNum] of prevMyTokensRef.current.entries()) {
           if (!currentIds.has(prevId)) {
             const moved = nextHistory.find((h) => h.id === prevId);
             if (moved && moved.status === 'completed') {
-              notify(`Token ${prevNum} completed and moved to History`, 'success', true);
+              notify(`Token ${prevNum} completed and moved to History`, 'success', chimeEnabled);
             } else if (moved && moved.status === 'skipped') {
               notify(`Token ${prevNum} marked skipped and moved to History`, 'info');
             }
@@ -181,46 +227,21 @@ export function QueuesApp({
       setMyTokens(nextMyTokens);
       setHistory(nextHistory);
       setOverview(ovData ?? null);
+      if (nextCounters.length > 0 && !nextCounters.some((c) => c.id === selectedCounter)) {
+        setSelectedCounter(nextCounters[0].id);
+      }
     } catch (err) {
       notify((err as Error).message, 'error');
     } finally {
       setLoading(false);
     }
-  }, [profile.roll, isAuthority, historyDept, notify]);
+  }, [profile.roll, isAuthority, historyDept, selectedCounter, chimeEnabled, notify]);
 
   useEffect(() => {
     loadData();
     const interval = setInterval(loadData, 10000);
     return () => clearInterval(interval);
   }, [loadData]);
-
-  const handleBook = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!purpose.trim()) {
-      notify('Enter a short purpose for your token', 'error');
-      return;
-    }
-    setBooking(true);
-    try {
-      const res = await apiFetch<{ token: QueueToken }>('/api/queues/book', {
-        method: 'POST',
-        body: JSON.stringify({
-          counter_id: selectedCounter,
-          student_roll: profile.roll,
-          student_name: profile.name,
-          purpose: purpose.trim(),
-          priority,
-        }),
-      });
-      setPurpose('');
-      notify(`Token ${res.token.token_number} booked`, 'success', true);
-      await loadData();
-    } catch (err) {
-      notify((err as Error).message, 'error');
-    } finally {
-      setBooking(false);
-    }
-  };
 
   const queueOfflineCheckin = useCallback(
     (item: PendingCheckin) => {
@@ -250,7 +271,6 @@ export function QueuesApp({
         syncedCount += 1;
       } catch (err) {
         const msg = (err as Error).message;
-        // Keep only network/offline failures for retry; drop server validation rejections
         if (!navigator.onLine || msg.toLowerCase().includes('fetch') || msg.toLowerCase().includes('network')) {
           remaining.push(item);
         } else {
@@ -264,10 +284,10 @@ export function QueuesApp({
     setSyncingOffline(false);
 
     if (syncedCount > 0) {
-      notify(`Synced ${syncedCount} offline QR check-in${syncedCount > 1 ? 's' : ''} to D1`, 'success', true);
+      notify(`Synced ${syncedCount} offline QR check-in${syncedCount > 1 ? 's' : ''} to D1`, 'success', chimeEnabled);
       await loadData();
     }
-  }, [syncingOffline, notify, loadData]);
+  }, [syncingOffline, chimeEnabled, notify, loadData]);
 
   useEffect(() => {
     const onOnline = () => {
@@ -276,6 +296,35 @@ export function QueuesApp({
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
   }, [flushPendingCheckins]);
+
+  const handleBook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!purpose.trim()) {
+      notify('Enter a short purpose for your token', 'error');
+      return;
+    }
+    setBooking(true);
+    try {
+      const res = await apiFetch<{ token: QueueToken }>('/api/queues/book', {
+        method: 'POST',
+        body: JSON.stringify({
+          counter_id: selectedCounter,
+          student_roll: profile.roll,
+          student_name: profile.name,
+          purpose: purpose.trim(),
+          priority,
+        }),
+      });
+      setPurpose('');
+      setBoardTab('active');
+      notify(`Token ${res.token.token_number} booked`, 'success', chimeEnabled);
+      await loadData();
+    } catch (err) {
+      notify((err as Error).message, 'error');
+    } finally {
+      setBooking(false);
+    }
+  };
 
   const handleQrScan = async (decoded: string) => {
     const payload = { qr_code: decoded.trim(), student_roll: profile.roll };
@@ -293,7 +342,7 @@ export function QueuesApp({
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      notify(res.message, 'success', true);
+      notify(res.message, 'success', chimeEnabled);
       await loadData();
     } catch (err) {
       const msg = (err as Error).message;
@@ -311,7 +360,6 @@ export function QueuesApp({
   };
 
   const handleAuthorityTokenScan = async (decoded: string) => {
-    // Expected format: CP-TOKEN:<token_id>:<token_number> or raw <token_id>
     const raw = decoded.trim();
     const parts = raw.startsWith('CP-TOKEN:') ? raw.split(':') : ['', raw, ''];
     const tokenId = parts[1] || raw;
@@ -335,7 +383,7 @@ export function QueuesApp({
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      notify(res.message, 'success', true);
+      notify(res.message, 'success', chimeEnabled);
       await loadData();
     } catch (err) {
       const msg = (err as Error).message;
@@ -360,7 +408,7 @@ export function QueuesApp({
       });
       if (res.called) {
         const prefix = res.completed ? `Token ${res.completed} completed → ` : '';
-        notify(`${prefix}Now serving ${res.called.token_number} (${res.called.student_roll})`, 'success', true);
+        notify(`${prefix}Now serving ${res.called.token_number} (${res.called.student_roll})`, 'success', chimeEnabled);
       } else {
         notify(res.message || 'Queue is currently clear', 'info');
       }
@@ -376,7 +424,7 @@ export function QueuesApp({
         method: 'POST',
         body: JSON.stringify({ token_id: tokenId }),
       });
-      notify(res.message, 'success', true);
+      notify(res.message, 'success', chimeEnabled);
       await loadData();
     } catch (err) {
       notify((err as Error).message, 'error');
@@ -409,6 +457,19 @@ export function QueuesApp({
     }
   };
 
+  const handlePushBack = async (tokenId: string) => {
+    try {
+      const res = await apiFetch<{ message: string }>('/api/queues/push-back', {
+        method: 'POST',
+        body: JSON.stringify({ token_id: tokenId, spots: 3 }),
+      });
+      notify(res.message, 'info', chimeEnabled);
+      await loadData();
+    } catch (err) {
+      notify((err as Error).message, 'error');
+    }
+  };
+
   const handleCancel = async (tokenId: string) => {
     try {
       await apiFetch('/api/queues/cancel', {
@@ -422,17 +483,39 @@ export function QueuesApp({
     }
   };
 
+  // Primary pinned active token for Student top preface strip
+  const primaryToken = myTokens[0] || null;
+  const primaryCounter = primaryToken ? counters.find((c) => c.id === primaryToken.counter_id) : null;
+  const primaryAhead = primaryToken
+    ? tokens.filter(
+        (x) =>
+          x.counter_id === primaryToken.counter_id &&
+          x.status !== 'serving' &&
+          x.id !== primaryToken.id &&
+          x.booked_at < primaryToken.booked_at
+      ).length
+    : 0;
+  const primaryEta = primaryToken
+    ? primaryToken.status === 'serving'
+      ? 0
+      : (primaryAhead + 1) * (primaryCounter?.avg_service_mins || 4)
+    : 0;
+
   return (
     <div className="space-y-5">
-      {/* Header & Quick Landing Role Strip */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Compact Page Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Smart Token Hub</h1>
+          <h1 className="text-xl font-semibold tracking-tight">
+            {isAuthority ? 'Live Queue Console' : 'Campus Overview'}
+          </h1>
           <p className="text-xs mt-0.5" style={{ color: 'var(--cp-muted)' }}>
-            Aadhaar Seva Kendra–style zero-wait campus counters, QR check-in &amp; live display.
+            {isAuthority
+              ? 'Manage active campus tokens, QR verification, and completed history.'
+              : 'Live counter status, active token tracking, and quick campus actions.'}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           {pendingCheckins.length > 0 && (
             <button
               type="button"
@@ -452,7 +535,7 @@ export function QueuesApp({
               </span>
             </button>
           )}
-          {isAuthority ? (
+          {isAuthority && (
             <div className="flex items-center gap-1.5">
               <select
                 value={authorityScanAction}
@@ -472,323 +555,358 @@ export function QueuesApp({
                 <span>Scan Student Token QR</span>
               </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setScannerOpen(true)}
-              className="cp-btn cp-btn-primary px-3 py-1.5 text-xs flex items-center gap-1.5"
-            >
-              <ScanLine size={14} strokeWidth={1.6} />
-              <span>Scan Desk QR</span>
-            </button>
           )}
           <button
             type="button"
             onClick={loadData}
-            className="cp-btn cp-btn-secondary p-1.5"
+            className="cp-btn cp-btn-secondary p-2"
             aria-label="Refresh queues"
+            title="Refresh live data"
           >
             <RefreshCw size={14} strokeWidth={1.5} />
           </button>
         </div>
       </div>
 
-      {/* Landing Quick-Switch & Pulse Strip (Student View) */}
-      {!isAuthority && overview && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate('canteen')}
-            className="cp-card p-3 text-left cursor-pointer hover:border-[var(--cp-sage)]"
-          >
-            <div className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Canteen Crowd</div>
-            <div className="text-sm font-semibold capitalize mt-0.5 flex items-center justify-between">
-              <span>{overview.canteenCrowd}</span>
-              <StatusPill tone={overview.canteenCrowd === 'high' ? 'err' : overview.canteenCrowd === 'moderate' ? 'warn' : 'ok'}>
-                Live
-              </StatusPill>
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('library')}
-            className="cp-card p-3 text-left cursor-pointer hover:border-[var(--cp-sage)]"
-          >
-            <div className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>My Issued Books</div>
-            <div className="text-sm font-semibold font-mono-num mt-0.5">{overview.myBooks} Active</div>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('accounts')}
-            className="cp-card p-3 text-left cursor-pointer hover:border-[var(--cp-sage)]"
-          >
-            <div className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Scholarships</div>
-            <div className="text-sm font-semibold font-mono-num mt-0.5">{overview.myScholarships} Tracked</div>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('maintenance')}
-            className="cp-card p-3 text-left cursor-pointer hover:border-[var(--cp-sage)]"
-          >
-            <div className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Open Faults</div>
-            <div className="text-sm font-semibold font-mono-num mt-0.5">{overview.openFaults} Reported</div>
-          </button>
-        </div>
-      )}
-
-      {/* Quick Role Switcher Strip on Landing */}
-      {!isAuthority && (
-        <div className="cp-card p-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium" style={{ color: 'var(--cp-muted)' }}>
-            Quick Demo Switch:
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {ROLES.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => onRoleChange(r.id)}
-                className="cp-btn px-2.5 py-1 text-[11px] border"
-                style={{
-                  backgroundColor: r.id === role ? 'var(--cp-sage-tint)' : 'var(--cp-bg)',
-                  color: r.id === role ? 'var(--cp-sage)' : 'var(--cp-text)',
-                  borderColor: 'var(--cp-border)',
-                }}
-              >
-                {r.shortLabel}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Flash Alert Banner */}
-      {overview && overview.alerts.length > 0 && (
-        <button
-          type="button"
-          onClick={() => onNavigate('events')}
-          className="w-full cp-card px-3.5 py-2.5 text-left flex items-center justify-between gap-3 cursor-pointer"
-          style={{ backgroundColor: 'var(--cp-clay-tint)', borderColor: 'var(--cp-clay)' }}
+      {/* 1. Pinned Active Token Bar (Student only — hidden completely if no active token) */}
+      {!isAuthority && primaryToken && (
+        <div
+          className="rounded-xl px-4 py-3 border flex flex-wrap items-center justify-between gap-3"
+          style={{
+            backgroundColor: 'var(--cp-surface-2)',
+            borderColor: primaryToken.status === 'serving' ? 'var(--cp-sage)' : 'var(--cp-border)',
+          }}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <BellRing size={15} strokeWidth={1.6} style={{ color: 'var(--cp-clay)' }} className="shrink-0" />
-            <span className="text-xs font-medium truncate">
-              <strong>{overview.alerts[0].title}:</strong> {overview.alerts[0].message}
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <span className="font-mono-num text-xl font-bold tracking-tight" style={{ color: 'var(--cp-clay)' }}>
+              {primaryToken.token_number}
             </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold truncate">{primaryToken.counter_name}</span>
+                <StatusPill tone={primaryToken.status === 'serving' || primaryToken.status === 'checked_in' ? 'ok' : 'info'}>
+                  {primaryToken.status === 'checked_in' ? 'Checked In' : primaryToken.status}
+                </StatusPill>
+                {myTokens.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBoardTab('active');
+                      tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="font-mono-num text-[11px] font-medium cursor-pointer"
+                    style={{ color: 'var(--cp-burgundy)' }}
+                  >
+                    +{myTokens.length - 1} more
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-3 text-[11px] font-mono-num mt-0.5" style={{ color: 'var(--cp-muted)' }}>
+                <span>{primaryToken.status === 'serving' ? 'Proceed to counter' : `#${primaryAhead + 1} in line`}</span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock size={11} strokeWidth={1.5} />
+                  {primaryToken.status === 'serving' ? 'Now' : `~${primaryEta}m`}
+                </span>
+              </div>
+            </div>
           </div>
-          <span className="text-[11px] font-medium shrink-0" style={{ color: 'var(--cp-clay)' }}>
-            View Alerts →
-          </span>
-        </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleChime}
+              className="cp-btn cp-btn-secondary p-1.5"
+              title={chimeEnabled ? 'Mute token chime' : 'Enable token chime'}
+              aria-label={chimeEnabled ? 'Mute token chime' : 'Enable token chime'}
+            >
+              {chimeEnabled ? <Volume2 size={14} strokeWidth={1.5} /> : <VolumeX size={14} strokeWidth={1.5} />}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setQrModal({
+                  title: `Token ${primaryToken.token_number}`,
+                  subtitle: `${primaryToken.counter_name} · ${primaryToken.student_roll}`,
+                  value: `CP-TOKEN:${primaryToken.id}:${primaryToken.token_number}`,
+                  badge: primaryToken.status.toUpperCase(),
+                })
+              }
+              className="cp-btn cp-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+            >
+              <QrCode size={13} strokeWidth={1.5} />
+              <span>QR Pass</span>
+            </button>
+            {primaryToken.status === 'waiting' && (
+              <button
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                className="cp-btn cp-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+              >
+                <CheckCircle2 size={13} strokeWidth={1.6} />
+                <span>Check In</span>
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
-      {/* Student Active Tokens */}
-      {!isAuthority && myTokens.length > 0 && (
-        <section className="space-y-2.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>
-            Your Active Tokens ({profile.roll})
-          </h2>
-          <div className="grid sm:grid-cols-2 gap-3">
-            {myTokens.map((t) => {
-              const counter = counters.find((c) => c.id === t.counter_id);
-              const ahead = tokens.filter(
-                (x) => x.counter_id === t.counter_id && x.status !== 'serving' && x.booked_at < t.booked_at
-              ).length;
-              const estMins = (ahead + 1) * (counter?.avg_service_mins || 4);
-
-              return (
-                <div
-                  key={t.id}
-                  className="cp-card p-4 flex flex-col justify-between gap-3"
-                  style={{ borderColor: t.status === 'serving' ? 'var(--cp-sage)' : 'var(--cp-border)' }}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono-num text-2xl font-bold tracking-tight" style={{ color: 'var(--cp-clay)' }}>
-                          {t.token_number}
-                        </span>
-                        <StatusPill
-                          tone={
-                            t.status === 'serving'
-                              ? 'ok'
-                              : t.status === 'checked_in'
-                                ? 'ok'
-                                : 'warn'
-                          }
-                        >
-                          {t.status === 'checked_in' ? 'Checked In' : t.status.toUpperCase()}
-                        </StatusPill>
-                      </div>
-                      <p className="text-sm font-medium mt-1">{t.counter_name}</p>
-                      <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
-                        {t.purpose} · {t.counter_location}
-                      </p>
-                    </div>
-                    <div className="text-right font-mono-num text-xs" style={{ color: 'var(--cp-muted)' }}>
-                      <div>Serving: <strong style={{ color: 'var(--cp-text)' }}>{counter?.current_token}</strong></div>
-                      <div className="mt-0.5 flex items-center justify-end gap-1">
-                        <Clock size={12} /> ~{estMins}m
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-2 border-t" style={{ borderColor: 'var(--cp-border)' }}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setQrModal({
-                          title: `Token ${t.token_number}`,
-                          subtitle: `${t.counter_name} · ${t.student_roll}`,
-                          value: `CP-TOKEN:${t.id}:${t.token_number}`,
-                          badge: t.status.toUpperCase(),
-                        })
-                      }
-                      className="cp-btn cp-btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5"
-                    >
-                      <QrCode size={14} />
-                      <span>QR Pass</span>
-                    </button>
-                    {t.status === 'waiting' && (
-                      <button
-                        type="button"
-                        onClick={() => setScannerOpen(true)}
-                        className="cp-btn cp-btn-primary px-3 py-1.5 text-xs flex items-center gap-1.5"
-                      >
-                        <CheckCircle2 size={14} />
-                        <span>Check In</span>
-                      </button>
-                    )}
-                    {t.status !== 'serving' && (
-                      <button
-                        type="button"
-                        onClick={() => handleCancel(t.id)}
-                        className="cp-btn cp-btn-secondary px-2.5 py-1.5 text-xs ml-auto flex items-center gap-1"
-                        style={{ color: 'var(--cp-err-text)' }}
-                      >
-                        <XCircle size={14} />
-                        <span>Cancel</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Counters Grid */}
-      <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* 2. 4-Card Live Counter Summary Grid */}
+      <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {loading && counters.length === 0 ? (
           <div className="cp-card p-6 col-span-full text-center text-xs" style={{ color: 'var(--cp-muted)' }}>
             Loading live counters from D1...
           </div>
         ) : (
-          counters.map((c) => (
-            <div key={c.id} className="cp-card p-4 flex flex-col justify-between gap-3">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-medium" style={{ color: 'var(--cp-muted)' }}>
-                    {c.department}
-                  </span>
-                  <StatusPill tone={c.status === 'open' ? 'ok' : c.status === 'paused' ? 'warn' : 'err'}>
-                    {c.status}
-                  </StatusPill>
+          counters.map((c) => {
+            const serving = c.now_serving || c.current_token || '---';
+            const target = getCounterTarget(c.id);
+            return (
+              <div key={c.id} className="cp-card p-4 h-full flex flex-col justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium truncate" style={{ color: 'var(--cp-muted)' }}>
+                      {c.department}
+                    </span>
+                    <StatusPill tone={c.status === 'open' ? 'ok' : c.status === 'paused' ? 'warn' : 'err'}>
+                      {c.status}
+                    </StatusPill>
+                  </div>
+                  <h3 className="text-sm font-semibold leading-snug">{c.name}</h3>
                 </div>
-                <h3 className="text-sm font-semibold mt-1">{c.name}</h3>
-                <p className="text-[11px] mt-0.5" style={{ color: 'var(--cp-muted)' }}>{c.location}</p>
-              </div>
 
-              <div className="flex items-end justify-between pt-2 border-t" style={{ borderColor: 'var(--cp-border)' }}>
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>
-                    Serving
+                <div className="flex items-end justify-between gap-2 rounded-lg px-3 py-2.5" style={{ backgroundColor: 'var(--cp-wash)' }}>
+                  <div>
+                    <div className="text-[10px] uppercase tracking-wider font-medium" style={{ color: 'var(--cp-slate)' }}>
+                      Now Serving
+                    </div>
+                    <div
+                      className="font-mono-num text-xl font-bold leading-tight mt-0.5"
+                      style={{ color: serving === '---' ? 'var(--cp-muted)' : 'var(--cp-clay)' }}
+                    >
+                      {serving}
+                    </div>
                   </div>
-                  <div
-                    className="font-mono-num text-xl font-bold"
-                    style={{ color: c.current_token === '---' ? 'var(--cp-muted)' : 'var(--cp-sage)' }}
-                  >
-                    {c.now_serving || c.current_token}
+                  <div className="text-right font-mono-num text-xs" style={{ color: 'var(--cp-muted)' }}>
+                    <div className="font-medium" style={{ color: 'var(--cp-text)' }}>{c.waiting_count} waiting</div>
+                    <div>~{c.waiting_count > 0 ? c.waiting_count * c.avg_service_mins : 0}m</div>
                   </div>
                 </div>
-                <div className="text-right font-mono-num text-xs" style={{ color: 'var(--cp-muted)' }}>
-                  <div>Next: <strong style={{ color: 'var(--cp-text)' }}>{c.next_up || '—'}</strong></div>
-                  <div>{c.waiting_count} waiting · ~{c.waiting_count > 0 ? c.waiting_count * c.avg_service_mins : 0}m</div>
-                </div>
-              </div>
 
-              {isAuthority ? (
-                <div className="space-y-2 pt-2 border-t" style={{ borderColor: 'var(--cp-border)' }}>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleCallNext(c.id)}
-                      className="cp-btn cp-btn-primary flex-1 py-1.5 text-xs"
-                    >
-                      Call Next
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setQrModal({
-                          title: c.name,
-                          subtitle: 'Print or display at desk for student QR check-in',
-                          value: c.qr_code,
-                          badge: c.qr_code,
-                        })
-                      }
-                      className="cp-btn cp-btn-secondary px-2.5 py-1.5 text-xs"
-                      title="Show Desk QR"
-                    >
-                      <QrCode size={14} />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {(['open', 'paused', 'closed'] as const).map((st) => (
+                {isAuthority ? (
+                  <div className="space-y-2">
+                    <div className="flex gap-1.5">
                       <button
-                        key={st}
                         type="button"
-                        onClick={() => handleCounterStatus(c.id, st)}
-                        className="cp-btn py-1 text-[10px] capitalize border"
-                        style={{
-                          backgroundColor: c.status === st ? 'var(--cp-sage-tint)' : 'transparent',
-                          borderColor: 'var(--cp-border)',
-                          color: c.status === st ? 'var(--cp-sage)' : 'var(--cp-muted)',
-                        }}
+                        onClick={() => handleCallNext(c.id)}
+                        className="cp-btn cp-btn-primary flex-1 py-1.5 text-xs"
                       >
-                        {st}
+                        Call Next
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQrModal({
+                            title: c.name,
+                            subtitle: 'Print or display at desk for student QR check-in',
+                            value: c.qr_code,
+                            badge: c.qr_code,
+                          })
+                        }
+                        className="cp-btn cp-btn-secondary px-2.5 py-1.5 text-xs"
+                        title="Show Desk QR"
+                      >
+                        <QrCode size={14} strokeWidth={1.5} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['open', 'paused', 'closed'] as const).map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => handleCounterStatus(c.id, st)}
+                          className="cp-btn py-1 text-[10px] capitalize border"
+                          style={{
+                            backgroundColor: c.status === st ? 'var(--cp-sage-tint)' : 'transparent',
+                            borderColor: 'var(--cp-border)',
+                            color: c.status === st ? 'var(--cp-sage)' : 'var(--cp-muted)',
+                          }}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setSelectedCounter(c.id)}
-                  className="cp-btn py-1.5 text-xs border"
-                  style={{
-                    backgroundColor: selectedCounter === c.id ? 'var(--cp-sage-tint)' : 'var(--cp-bg)',
-                    borderColor: selectedCounter === c.id ? 'var(--cp-sage)' : 'var(--cp-border)',
-                    color: selectedCounter === c.id ? 'var(--cp-sage)' : 'var(--cp-text)',
-                  }}
-                >
-                  {selectedCounter === c.id ? 'Selected for Booking' : 'Select Counter'}
-                </button>
-              )}
-            </div>
-          ))
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => (target.app === 'book' ? openBookTab(c.id) : onNavigate(target.app))}
+                    className="inline-flex items-center justify-between text-xs font-medium pt-1 cursor-pointer hover:opacity-80 transition-opacity"
+                    style={{ color: 'var(--cp-slate)' }}
+                  >
+                    <span>{target.label}</span>
+                    <ArrowRight size={13} strokeWidth={1.6} />
+                  </button>
+                )}
+              </div>
+            );
+          })
         )}
       </section>
 
-      {/* Book Token Form (Student) */}
+      {/* 3. 2-Column Bottom Split: Flash Alerts (60%) + Quick Actions (40%) — Student View */}
       {!isAuthority && (
-        <section className="cp-card p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <Ticket size={16} strokeWidth={1.6} style={{ color: 'var(--cp-sage)' }} />
-            <h2 className="text-sm font-semibold">Book Counter Token</h2>
+        <section className="grid lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left (~60%): Flash Alerts & Deadlines */}
+          <div className="lg:col-span-7 cp-card p-5 h-full flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold flex items-center gap-2">
+                <BellRing size={15} strokeWidth={1.6} style={{ color: 'var(--cp-clay)' }} />
+                <span>Flash Alerts &amp; Deadlines</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => onNavigate('events')}
+                className="text-xs font-medium cursor-pointer hover:opacity-80"
+                style={{ color: 'var(--cp-slate)' }}
+              >
+                View all →
+              </button>
+            </div>
+
+            <div className="divide-y flex-1" style={{ borderColor: 'var(--cp-border)' }}>
+              {(overview?.alerts || []).slice(0, 3).map((a) => (
+                <div key={a.id} className="py-2.5 first:pt-1 last:pb-0 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold truncate">{a.title}</div>
+                    <p className="text-[11px] mt-0.5 line-clamp-1" style={{ color: 'var(--cp-muted)' }}>
+                      {a.message}
+                    </p>
+                  </div>
+                  <StatusPill
+                    tone={a.severity === 'urgent' ? 'err' : a.severity === 'deadline' ? 'clay' : 'info'}
+                    className="shrink-0"
+                  >
+                    {a.severity}
+                  </StatusPill>
+                </div>
+              ))}
+              {(!overview?.alerts || overview.alerts.length === 0) && (
+                <p className="text-xs py-4 text-center" style={{ color: 'var(--cp-muted)' }}>
+                  No urgent alerts or deadlines right now.
+                </p>
+              )}
+            </div>
           </div>
-          <form onSubmit={handleBook} className="grid sm:grid-cols-12 gap-3 items-end">
+
+          {/* Right (~40%): Crisp 2x2 Quick Actions */}
+          <div className="lg:col-span-5 cp-card p-5 h-full flex flex-col justify-between gap-3">
+            <h2 className="text-sm font-semibold">Quick Actions</h2>
+            <div className="grid grid-cols-2 gap-3 flex-1">
+              <button
+                type="button"
+                onClick={() => openBookTab()}
+                className="cp-btn cp-btn-primary p-3.5 text-left flex flex-col justify-between gap-2 rounded-xl"
+              >
+                <Ticket size={16} strokeWidth={1.6} />
+                <span className="text-xs font-semibold">Book Token</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                className="cp-btn cp-btn-secondary p-3.5 text-left flex flex-col justify-between gap-2 rounded-xl"
+              >
+                <ScanLine size={16} strokeWidth={1.6} />
+                <span className="text-xs font-semibold">Scan Desk QR</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('maintenance')}
+                className="cp-btn cp-btn-secondary p-3.5 text-left flex flex-col justify-between gap-2 rounded-xl"
+              >
+                <Wrench size={16} strokeWidth={1.6} />
+                <span className="text-xs font-semibold">Report Fault</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('faculty')}
+                className="cp-btn cp-btn-secondary p-3.5 text-left flex flex-col justify-between gap-2 rounded-xl"
+              >
+                <Users size={16} strokeWidth={1.6} />
+                <span className="text-xs font-semibold">Find Faculty</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 4. Compact Tabbed Queue Drawer: Active | History | Book Token */}
+      <section ref={tabsRef} className="cp-card overflow-hidden">
+        <div
+          className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2"
+          style={{ borderColor: 'var(--cp-border)', backgroundColor: 'var(--cp-surface-2)' }}
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setBoardTab('active')}
+              className="cp-btn px-3 py-1.5 text-xs border inline-flex items-center gap-1.5"
+              style={{
+                backgroundColor: boardTab === 'active' ? 'var(--cp-burgundy-tint)' : 'var(--cp-surface)',
+                borderColor: boardTab === 'active' ? 'var(--cp-burgundy)' : 'var(--cp-border)',
+                color: boardTab === 'active' ? 'var(--cp-burgundy)' : 'var(--cp-text)',
+              }}
+            >
+              <Ticket size={13} strokeWidth={1.5} />
+              <span>Active ({isAuthority ? tokens.length : myTokens.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBoardTab('history')}
+              className="cp-btn px-3 py-1.5 text-xs border inline-flex items-center gap-1.5"
+              style={{
+                backgroundColor: boardTab === 'history' ? 'var(--cp-burgundy-tint)' : 'var(--cp-surface)',
+                borderColor: boardTab === 'history' ? 'var(--cp-burgundy)' : 'var(--cp-border)',
+                color: boardTab === 'history' ? 'var(--cp-burgundy)' : 'var(--cp-text)',
+              }}
+            >
+              <History size={13} strokeWidth={1.5} />
+              <span>History ({history.length})</span>
+            </button>
+            {!isAuthority && (
+              <button
+                type="button"
+                onClick={() => setBoardTab('book')}
+                className="cp-btn px-3 py-1.5 text-xs border inline-flex items-center gap-1.5"
+                style={{
+                  backgroundColor: boardTab === 'book' ? 'var(--cp-burgundy-tint)' : 'var(--cp-surface)',
+                  borderColor: boardTab === 'book' ? 'var(--cp-burgundy)' : 'var(--cp-border)',
+                  color: boardTab === 'book' ? 'var(--cp-burgundy)' : 'var(--cp-text)',
+                }}
+              >
+                <span>+ Book Token</span>
+              </button>
+            )}
+          </div>
+
+          {boardTab === 'history' && isAuthority && (
+            <select
+              value={historyDept}
+              onChange={(e) => setHistoryDept(e.target.value)}
+              className="cp-input px-2.5 py-1 text-xs"
+              aria-label="Filter history by counter"
+            >
+              <option value="all">All Departments</option>
+              {counters.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {boardTab === 'book' && !isAuthority ? (
+          <form onSubmit={handleBook} className="p-5 grid sm:grid-cols-12 gap-3 items-end">
             <div className="sm:col-span-4">
               <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--cp-muted)' }}>
                 Counter
@@ -813,7 +931,7 @@ export function QueuesApp({
                 type="text"
                 value={purpose}
                 onChange={(e) => setPurpose(e.target.value)}
-                placeholder="e.g. Bonafide Certificate, ID Card Renewal"
+                placeholder="e.g. Bonafide, Book Issue, Revaluation"
                 className="cp-input w-full px-3 py-2 text-xs"
               />
             </div>
@@ -832,101 +950,43 @@ export function QueuesApp({
               </select>
             </div>
             <div className="sm:col-span-2">
-              <button
-                type="submit"
-                disabled={booking}
-                className="cp-btn cp-btn-primary w-full py-2 text-xs"
-              >
-                {booking ? 'Booking...' : 'Book Token'}
+              <button type="submit" disabled={booking} className="cp-btn cp-btn-primary w-full py-2 text-xs">
+                {booking ? 'Booking...' : 'Get Token'}
               </button>
             </div>
           </form>
-        </section>
-      )}
-
-      {/* Active Queue / History Tabs */}
-      <section className="cp-card overflow-hidden">
-        <div
-          className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2"
-          style={{ borderColor: 'var(--cp-border)' }}
-        >
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setBoardTab('active')}
-              className="cp-btn px-3 py-1.5 text-xs border flex items-center gap-1.5"
-              style={{
-                backgroundColor: boardTab === 'active' ? 'var(--cp-sage-tint)' : 'transparent',
-                borderColor: boardTab === 'active' ? 'var(--cp-sage)' : 'var(--cp-border)',
-                color: boardTab === 'active' ? 'var(--cp-sage)' : 'var(--cp-text)',
-              }}
-            >
-              <Ticket size={13} strokeWidth={1.5} />
-              <span>Active Queue ({tokens.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setBoardTab('history')}
-              className="cp-btn px-3 py-1.5 text-xs border flex items-center gap-1.5"
-              style={{
-                backgroundColor: boardTab === 'history' ? 'var(--cp-sage-tint)' : 'transparent',
-                borderColor: boardTab === 'history' ? 'var(--cp-sage)' : 'var(--cp-border)',
-                color: boardTab === 'history' ? 'var(--cp-sage)' : 'var(--cp-text)',
-              }}
-            >
-              <History size={13} strokeWidth={1.5} />
-              <span>{isAuthority ? `Completed History (${history.length})` : `History (${history.length})`}</span>
-            </button>
-          </div>
-
-          {boardTab === 'history' && isAuthority && (
-            <select
-              value={historyDept}
-              onChange={(e) => setHistoryDept(e.target.value)}
-              className="cp-input px-2.5 py-1 text-xs"
-              aria-label="Filter history by counter"
-            >
-              <option value="all">All Departments</option>
-              {counters.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        {boardTab === 'active' ? (
+        ) : boardTab === 'active' ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b" style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}>
+                <tr className="border-b" style={{ borderColor: 'var(--cp-border)' }}>
                   <th className="py-2.5 px-4 font-medium">Token</th>
                   <th className="py-2.5 px-4 font-medium">Counter</th>
-                  <th className="py-2.5 px-4 font-medium">Roll No.</th>
+                  {isAuthority && <th className="py-2.5 px-4 font-medium">Roll No.</th>}
                   <th className="py-2.5 px-4 font-medium">Purpose</th>
                   <th className="py-2.5 px-4 font-medium">Status</th>
-                  {isAuthority && <th className="py-2.5 px-4 font-medium text-right">Actions</th>}
+                  <th className="py-2.5 px-4 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {tokens.map((t) => (
+                {(isAuthority ? tokens : myTokens).map((t) => (
                   <tr key={t.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--cp-border)' }}>
-                    <td className="py-2.5 px-4 font-mono-num font-semibold" style={{ color: t.status === 'serving' ? 'var(--cp-clay)' : 'var(--cp-text)' }}>
+                    <td
+                      className="py-2.5 px-4 font-mono-num font-semibold"
+                      style={{ color: t.status === 'serving' ? 'var(--cp-clay)' : 'var(--cp-text)' }}
+                    >
                       {t.token_number}
                     </td>
                     <td className="py-2.5 px-4">{t.counter_name}</td>
-                    <td className="py-2.5 px-4 font-mono-num">{t.student_roll}</td>
+                    {isAuthority && <td className="py-2.5 px-4 font-mono-num">{t.student_roll}</td>}
                     <td className="py-2.5 px-4" style={{ color: 'var(--cp-muted)' }}>{t.purpose}</td>
                     <td className="py-2.5 px-4">
-                      <StatusPill
-                        tone={t.status === 'serving' || t.status === 'checked_in' ? 'ok' : 'warn'}
-                      >
+                      <StatusPill tone={t.status === 'serving' || t.status === 'checked_in' ? 'ok' : 'warn'}>
                         {t.status === 'checked_in' ? 'Checked In' : t.status}
                       </StatusPill>
                     </td>
-                    {isAuthority && (
-                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                      {isAuthority ? (
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
@@ -934,26 +994,67 @@ export function QueuesApp({
                             className="cp-btn cp-btn-primary px-2.5 py-1 text-[11px] inline-flex items-center gap-1"
                           >
                             <CheckCircle2 size={12} strokeWidth={1.6} />
-                            <span>Mark Complete</span>
+                            <span>Complete</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleSkipToken(t.id)}
                             className="cp-btn cp-btn-secondary px-2 py-1 text-[11px] inline-flex items-center gap-1"
-                            title="Skip no-show token"
                           >
                             <SkipForward size={12} strokeWidth={1.5} />
                             <span>Skip</span>
                           </button>
                         </div>
-                      </td>
-                    )}
+                      ) : (
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setQrModal({
+                                title: `Token ${t.token_number}`,
+                                subtitle: `${t.counter_name} · ${t.student_roll}`,
+                                value: `CP-TOKEN:${t.id}:${t.token_number}`,
+                                badge: t.status.toUpperCase(),
+                              })
+                            }
+                            className="cp-btn cp-btn-secondary px-2 py-1 text-[11px] inline-flex items-center gap-1"
+                          >
+                            <QrCode size={12} strokeWidth={1.5} />
+                            <span>QR</span>
+                          </button>
+                          {['waiting', 'checked_in'].includes(t.status) && (
+                            <button
+                              type="button"
+                              onClick={() => handlePushBack(t.id)}
+                              className="cp-btn cp-btn-secondary px-2 py-1 text-[11px] inline-flex items-center gap-1"
+                              title="Push back 3 spots"
+                            >
+                              <ArrowDownToLine size={12} strokeWidth={1.5} />
+                              <span>+3</span>
+                            </button>
+                          )}
+                          {t.status !== 'serving' && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancel(t.id)}
+                              className="cp-btn cp-btn-secondary px-2 py-1 text-[11px] inline-flex items-center gap-1"
+                              style={{ color: 'var(--cp-err-text)' }}
+                              aria-label="Cancel token"
+                            >
+                              <XCircle size={12} strokeWidth={1.5} />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 ))}
-                {tokens.length === 0 && (
+                {(isAuthority ? tokens : myTokens).length === 0 && (
                   <tr>
                     <td colSpan={isAuthority ? 6 : 5} className="py-6 text-center" style={{ color: 'var(--cp-muted)' }}>
-                      All caught up — no active tokens in queue.
+                      {isAuthority
+                        ? 'All caught up — no active tokens in queue.'
+                        : 'No active tokens yet. Use "Book Token" above to join a queue.'}
                     </td>
                   </tr>
                 )}
@@ -964,7 +1065,7 @@ export function QueuesApp({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b" style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}>
+                <tr className="border-b" style={{ borderColor: 'var(--cp-border)' }}>
                   <th className="py-2.5 px-4 font-medium">Token</th>
                   <th className="py-2.5 px-4 font-medium">Department / Service</th>
                   {isAuthority && <th className="py-2.5 px-4 font-medium">Roll No.</th>}
@@ -983,9 +1084,7 @@ export function QueuesApp({
                     </td>
                     {isAuthority && <td className="py-2.5 px-4 font-mono-num">{h.student_roll}</td>}
                     <td className="py-2.5 px-4">
-                      <StatusPill
-                        tone={h.status === 'completed' ? 'ok' : h.status === 'skipped' ? 'warn' : 'err'}
-                      >
+                      <StatusPill tone={h.status === 'completed' ? 'ok' : h.status === 'skipped' ? 'warn' : 'err'}>
                         {h.status === 'completed' ? 'Completed' : h.status === 'skipped' ? 'Skipped' : 'Cancelled'}
                       </StatusPill>
                     </td>

@@ -4,6 +4,7 @@ import { apiFetch } from '../../shared/api';
 import { StatusPill } from '../../shared/StatusPill';
 import { useToast } from '../../shared/ToastChime';
 import { type AppRole, type StudentProfile } from '../../shared/types';
+import { LibraryQueuePanel } from './LibraryQueuePanel';
 
 interface Book {
   id: string;
@@ -277,6 +278,9 @@ export function LibraryApp({ role, profile }: { role: AppRole; profile: StudentP
           )}
         </div>
       </div>
+
+      {/* Live Library Desk Queue Token Panel (Student & Authority) */}
+      <LibraryQueuePanel isAuthority={isAuthority} profile={profile} />
 
       {/* Waitlist Notified Banner */}
       {!isAuthority && myWaitlists.some((w) => w.status === 'notified') && (

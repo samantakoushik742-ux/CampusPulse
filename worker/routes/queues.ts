@@ -341,6 +341,87 @@ queues.post('/call-next', async (c) => {
   return c.json({ ok: true, completed: completedToken, called: next });
 });
 
+// POST /api/queues/recall - Authority re-announces the currently serving token
+queues.post('/recall', async (c) => {
+  const { counter_id } = await c.req.json<{ counter_id: string }>();
+  if (!counter_id) return c.json({ error: 'counter_id required' }, 400);
+
+  const serving = await c.env.DB.prepare(
+    `SELECT * FROM queues_tokens
+     WHERE counter_id = ? AND token_date = date('now') AND status = 'serving'
+     ORDER BY served_at DESC LIMIT 1`
+  ).bind(counter_id).first<{ id: string; token_number: string; student_roll: string }>();
+
+  if (!serving) {
+    return c.json({ error: 'No active serving token to recall' }, 404);
+  }
+
+  await c.env.DB.prepare(
+    `UPDATE queues_tokens SET served_at = datetime('now') WHERE id = ?`
+  ).bind(serving.id).run();
+
+  return c.json({
+    ok: true,
+    recalled: serving,
+    message: `Recalled ${serving.token_number} (${serving.student_roll}) to counter`,
+  });
+});
+
+// POST /api/queues/push-back - Student pushes a waiting token back by N spots (default 3)
+queues.post('/push-back', async (c) => {
+  const body = await c.req.json<{ token_id: string; spots?: number }>();
+  if (!body.token_id) return c.json({ error: 'token_id required' }, 400);
+
+  const spots = Math.max(1, Math.min(10, Math.floor(body.spots || 3)));
+
+  const token = await c.env.DB.prepare(
+    `SELECT id, counter_id, token_number, status, booked_at FROM queues_tokens WHERE id = ?`
+  ).bind(body.token_id).first<{ id: string; counter_id: string; token_number: string; status: string; booked_at: string }>();
+
+  if (!token) return c.json({ error: 'Token not found' }, 404);
+  if (!['waiting', 'checked_in'].includes(token.status)) {
+    return c.json({ error: `Cannot push back a token that is ${token.status}` }, 400);
+  }
+
+  const waitingRes = await c.env.DB.prepare(
+    `SELECT id, booked_at FROM queues_tokens
+     WHERE counter_id = ? AND token_date = date('now') AND status IN ('waiting','checked_in','called')
+     ORDER BY
+       CASE status WHEN 'checked_in' THEN 0 WHEN 'called' THEN 1 ELSE 2 END ASC,
+       CASE priority WHEN 'pwd' THEN 0 WHEN 'urgent' THEN 1 ELSE 2 END ASC,
+       booked_at ASC`
+  ).bind(token.counter_id).all<{ id: string; booked_at: string }>();
+
+  const list = waitingRes.results ?? [];
+  const idx = list.findIndex((t) => t.id === token.id);
+  if (idx === -1) return c.json({ error: 'Token not found in active waiting queue' }, 404);
+  if (idx >= list.length - 1) {
+    return c.json({ ok: true, moved: 0, token_number: token.token_number, message: `${token.token_number} is already at the back of the queue` });
+  }
+
+  const targetIdx = Math.min(idx + spots, list.length - 1);
+  const reordered = [...list];
+  const [moved] = reordered.splice(idx, 1);
+  reordered.splice(targetIdx, 0, moved);
+
+  // Assign deterministic strictly increasing booked_at timestamps preserving the new order
+  const baseEpoch = Date.now() - reordered.length * 60000;
+  const stmts = reordered.map((row, i) => {
+    const iso = new Date(baseEpoch + i * 30000).toISOString().replace('T', ' ').slice(0, 19);
+    return c.env.DB.prepare(`UPDATE queues_tokens SET booked_at = ? WHERE id = ?`).bind(iso, row.id);
+  });
+
+  await c.env.DB.batch(stmts);
+
+  const actualMoved = targetIdx - idx;
+  return c.json({
+    ok: true,
+    moved: actualMoved,
+    token_number: token.token_number,
+    message: `Pushed ${token.token_number} back ${actualMoved} spot${actualMoved === 1 ? '' : 's'}`,
+  });
+});
+
 // PATCH /api/queues/counter/:id - toggle counter open/paused/closed
 queues.patch('/counter/:id', async (c) => {
   const id = c.req.param('id');

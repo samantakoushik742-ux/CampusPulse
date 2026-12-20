@@ -88,9 +88,8 @@ export function LayoutShell({
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--cp-bg)', color: 'var(--cp-text)' }}>
       {/* Top Bar */}
       <header
-        className="sticky top-0 z-30 border-b px-4 h-14 flex items-center justify-between gap-3"
+        className="sticky top-0 z-30 border-b px-4 h-14 flex items-center justify-between gap-3 cp-header-wash"
         style={{
-          backgroundColor: 'var(--cp-surface)',
           borderColor: 'var(--cp-border)',
         }}
       >
@@ -102,11 +101,13 @@ export function LayoutShell({
           >
             <span
               className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-              style={{ backgroundColor: 'var(--cp-sage)', color: '#FFFFFF' }}
+              style={{ backgroundColor: 'var(--cp-burgundy)', color: '#FFFFFF' }}
             >
               <Activity size={16} strokeWidth={1.8} />
             </span>
-            <span className="font-semibold text-sm tracking-tight">CampusPulse</span>
+            <span className="font-semibold text-sm tracking-tight" style={{ color: 'var(--cp-burgundy)' }}>
+              CampusPulse
+            </span>
           </button>
 
           {!isAuthority && (
@@ -121,7 +122,7 @@ export function LayoutShell({
               style={{ borderColor: 'var(--cp-border)', backgroundColor: 'var(--cp-bg)' }}
               title="Click to switch demo student roll"
             >
-              <span className="font-mono-num font-medium" style={{ color: 'var(--cp-sage)' }}>
+              <span className="font-mono-num font-medium" style={{ color: 'var(--cp-burgundy)' }}>
                 {profile.roll}
               </span>
               <span style={{ color: 'var(--cp-muted)' }}>· {profile.name}</span>
@@ -162,8 +163,8 @@ export function LayoutShell({
               onClick={() => setRoleDrawerOpen((v) => !v)}
               className="cp-btn px-3 py-1.5 text-xs flex items-center gap-1.5 border"
               style={{
-                backgroundColor: isAuthority ? 'var(--cp-clay-tint)' : 'var(--cp-sage-tint)',
-                color: isAuthority ? 'var(--cp-clay)' : 'var(--cp-sage)',
+                backgroundColor: isAuthority ? 'var(--cp-clay-tint)' : 'var(--cp-burgundy-tint)',
+                color: isAuthority ? 'var(--cp-wine)' : 'var(--cp-burgundy)',
                 borderColor: 'var(--cp-border)',
               }}
             >
@@ -198,7 +199,7 @@ export function LayoutShell({
                         }}
                         className="w-full text-left px-2.5 py-2 rounded-lg transition-colors cursor-pointer flex items-start justify-between gap-2"
                         style={{
-                          backgroundColor: active ? 'var(--cp-sage-tint)' : 'transparent',
+                          backgroundColor: active ? 'var(--cp-burgundy-tint)' : 'transparent',
                         }}
                       >
                         <div>
@@ -212,7 +213,7 @@ export function LayoutShell({
                         {active && (
                           <span
                             className="text-[10px] font-mono-num px-1.5 py-0.5 rounded"
-                            style={{ backgroundColor: 'var(--cp-sage)', color: '#FFF' }}
+                            style={{ backgroundColor: 'var(--cp-burgundy)', color: '#FFF' }}
                           >
                             ACTIVE
                           </span>
@@ -275,9 +276,21 @@ export function LayoutShell({
             style={{ backgroundColor: 'var(--cp-surface)', borderColor: 'var(--cp-border)' }}
           >
             <div className="space-y-1">
-              <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>
-                {currentRoleMeta.label}
-              </p>
+              <div className="px-2.5 pt-1 pb-2 space-y-1">
+                <span
+                  className="inline-block font-mono-num text-[9px] font-semibold tracking-wider px-1.5 py-0.5 rounded border"
+                  style={{
+                    backgroundColor: 'var(--cp-wash)',
+                    color: 'var(--cp-slate)',
+                    borderColor: 'var(--cp-border)',
+                  }}
+                >
+                  DEMO PREVIEW • SEPARATED IN PROD
+                </span>
+                <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>
+                  {currentRoleMeta.label}
+                </p>
+              </div>
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = item.id === activeApp;
@@ -288,8 +301,8 @@ export function LayoutShell({
                     onClick={() => onAppChange(item.id)}
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium cursor-pointer transition-colors"
                     style={{
-                      backgroundColor: active ? 'var(--cp-sage-tint)' : 'transparent',
-                      color: active ? 'var(--cp-sage)' : 'var(--cp-text)',
+                      backgroundColor: active ? 'var(--cp-burgundy-tint)' : 'transparent',
+                      color: active ? 'var(--cp-burgundy)' : 'var(--cp-text)',
                     }}
                   >
                     <Icon size={16} strokeWidth={1.5} />
@@ -298,9 +311,10 @@ export function LayoutShell({
                 );
               })}
             </div>
-            <div className="p-2.5 rounded-lg border text-[11px] space-y-1" style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}>
-              <div className="font-semibold" style={{ color: 'var(--cp-text)' }}>
-                Cloudflare D1 Live
+            <div className="p-2.5 rounded-lg border text-[11px] space-y-1" style={{ borderColor: 'var(--cp-border)', backgroundColor: 'var(--cp-surface-2)', color: 'var(--cp-muted)' }}>
+              <div className="font-semibold flex items-center gap-1.5" style={{ color: 'var(--cp-sage)' }}>
+                <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ backgroundColor: 'var(--cp-sage)' }} />
+                <span>Cloudflare D1 Live</span>
               </div>
               <p>All updates persist immediately to D1 and reflect in Student views.</p>
             </div>
@@ -311,7 +325,7 @@ export function LayoutShell({
           {/* Student Desktop Nav + Authority Mobile Nav */}
           <nav
             className={`${isAuthority ? 'md:hidden' : 'hidden md:block'} border-b px-4 py-2 overflow-x-auto`}
-            style={{ backgroundColor: 'var(--cp-surface)', borderColor: 'var(--cp-border)' }}
+            style={{ backgroundColor: 'var(--cp-surface-2)', borderColor: 'var(--cp-border)' }}
           >
             <div className="max-w-6xl mx-auto flex items-center gap-1.5">
               {navItems.map((item) => {
@@ -324,8 +338,9 @@ export function LayoutShell({
                     onClick={() => onAppChange(item.id)}
                     className="cp-btn px-3 py-1.5 text-xs flex items-center gap-1.5 whitespace-nowrap"
                     style={{
-                      backgroundColor: active ? 'var(--cp-sage-tint)' : 'transparent',
-                      color: active ? 'var(--cp-sage)' : 'var(--cp-muted)',
+                      backgroundColor: active ? 'var(--cp-burgundy-tint)' : 'transparent',
+                      color: active ? 'var(--cp-burgundy)' : 'var(--cp-muted)',
+                      fontWeight: active ? 600 : 500,
                     }}
                   >
                     <Icon size={14} strokeWidth={1.5} />
@@ -337,9 +352,17 @@ export function LayoutShell({
           </nav>
 
           {/* Main Content */}
-          <main className="flex-1 px-4 py-5 pb-24 md:pb-8 max-w-6xl w-full mx-auto">
+          <main className="flex-1 px-4 py-5 pb-6 md:pb-8 max-w-6xl w-full mx-auto">
             {children}
           </main>
+
+          {/* Minimal Single-Line Footer Note */}
+          <footer
+            className="border-t px-4 py-3 pb-20 md:pb-3 text-center text-[11px]"
+            style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)', backgroundColor: 'var(--cp-surface-2)' }}
+          >
+            CampusPulse Demo — Authority dashboards are isolated behind college SSO &amp; RBAC in live campus rollouts.
+          </footer>
         </div>
       </div>
 
@@ -368,8 +391,8 @@ export function LayoutShell({
                       }}
                       className="flex flex-col items-center gap-1 py-2.5 px-2 rounded-lg text-[11px] font-medium cursor-pointer"
                       style={{
-                        backgroundColor: active ? 'var(--cp-sage-tint)' : 'var(--cp-surface-2)',
-                        color: active ? 'var(--cp-sage)' : 'var(--cp-text)',
+                        backgroundColor: active ? 'var(--cp-burgundy-tint)' : 'var(--cp-surface-2)',
+                        color: active ? 'var(--cp-burgundy)' : 'var(--cp-text)',
                       }}
                     >
                       <Icon size={16} strokeWidth={1.5} />
@@ -397,7 +420,7 @@ export function LayoutShell({
                     setMoreOpen(false);
                   }}
                   className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium cursor-pointer"
-                  style={{ color: active ? 'var(--cp-sage)' : 'var(--cp-muted)' }}
+                  style={{ color: active ? 'var(--cp-burgundy)' : 'var(--cp-muted)' }}
                 >
                   <Icon size={18} strokeWidth={active ? 1.8 : 1.5} />
                   <span>{item.shortLabel}</span>
@@ -408,7 +431,7 @@ export function LayoutShell({
               type="button"
               onClick={() => setMoreOpen((v) => !v)}
               className="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium cursor-pointer"
-              style={{ color: isMoreActive || moreOpen ? 'var(--cp-sage)' : 'var(--cp-muted)' }}
+              style={{ color: isMoreActive || moreOpen ? 'var(--cp-burgundy)' : 'var(--cp-muted)' }}
             >
               <Layers size={18} strokeWidth={isMoreActive ? 1.8 : 1.5} />
               <span>Campus</span>

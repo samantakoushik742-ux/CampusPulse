@@ -42,14 +42,14 @@ export function KioskDisplay() {
 
   return (
     <div
-      className="min-h-screen p-6 md:p-10 flex flex-col justify-center gap-8"
-      style={{ backgroundColor: 'var(--cp-bg)', color: 'var(--cp-text)' }}
+      className="min-h-screen p-6 md:p-10 flex flex-col justify-center gap-8 cp-texture"
+      style={{ color: 'var(--cp-text)' }}
     >
       <div className="flex items-center justify-between border-b pb-4" style={{ borderColor: 'var(--cp-border)' }}>
         <div className="flex items-center gap-3">
           <span
             className="w-9 h-9 rounded-lg flex items-center justify-center"
-            style={{ backgroundColor: 'var(--cp-sage)', color: '#FFFFFF' }}
+            style={{ backgroundColor: 'var(--cp-burgundy)', color: '#FFFFFF' }}
           >
             <Activity size={20} strokeWidth={1.6} />
           </span>
@@ -61,7 +61,7 @@ export function KioskDisplay() {
           </div>
         </div>
         <div className="flex items-center gap-1.5 font-mono-num text-lg font-semibold">
-          <Clock size={18} strokeWidth={1.5} style={{ color: 'var(--cp-sage)' }} />
+          <Clock size={18} strokeWidth={1.5} style={{ color: 'var(--cp-slate)' }} />
           <span>{now}</span>
         </div>
       </div>
@@ -74,7 +74,7 @@ export function KioskDisplay() {
             <div
               key={c.id}
               className="cp-card p-6 flex flex-col justify-between gap-5"
-              style={{ borderColor: !isIdle && c.status === 'open' ? 'var(--cp-sage)' : 'var(--cp-border)' }}
+              style={{ borderColor: !isIdle && c.status === 'open' ? 'var(--cp-slate)' : 'var(--cp-border)' }}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -87,7 +87,7 @@ export function KioskDisplay() {
                 </StatusPill>
               </div>
 
-              <div className="py-4 rounded-xl text-center space-y-2" style={{ backgroundColor: 'var(--cp-surface-2)' }}>
+              <div className="py-4 rounded-xl text-center space-y-2 border" style={{ backgroundColor: 'var(--cp-wash)', borderColor: 'var(--cp-border)' }}>
                 <div className="text-[11px] uppercase tracking-widest font-semibold" style={{ color: 'var(--cp-muted)' }}>
                   Now Serving
                 </div>
@@ -102,8 +102,8 @@ export function KioskDisplay() {
                   <span
                     className="font-mono-num font-semibold px-2 py-0.5 rounded-full"
                     style={{
-                      backgroundColor: c.next_up ? 'var(--cp-sage-tint)' : 'transparent',
-                      color: c.next_up ? 'var(--cp-sage)' : 'var(--cp-muted)',
+                      backgroundColor: c.next_up ? 'var(--cp-slate-tint)' : 'transparent',
+                      color: c.next_up ? 'var(--cp-slate)' : 'var(--cp-muted)',
                     }}
                   >
                     {c.next_up || 'None'}
