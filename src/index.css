@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  --cp-bg: light-dark(#F7F6F2, #121314);
+  --cp-surface: light-dark(#FFFFFF, #191B1D);
+  --cp-surface-2: light-dark(#F1EFE9, #202326);
+  --cp-border: light-dark(#E6E4DD, #282A2E);
+  --cp-text: light-dark(#1C1E21, #ECEBE6);
+  --cp-muted: light-dark(#5F6368, #9A9E99);
+
+  --cp-sage: light-dark(#2F5D50, #6FA896);
+  --cp-sage-hover: light-dark(#244A40, #84BBA9);
+  --cp-sage-tint: light-dark(#EAF1EE, rgba(111, 168, 150, 0.14));
+
+  --cp-clay: light-dark(#C46D53, #D9886C);
+  --cp-clay-tint: light-dark(#F9EFEA, rgba(217, 136, 108, 0.14));
+
+  --cp-ok-bg: light-dark(#EAF1EE, rgba(111, 168, 150, 0.16));
+  --cp-ok-text: light-dark(#2F5D50, #86C4B0);
+
+  --cp-warn-bg: light-dark(#FBF3E0, rgba(230, 179, 77, 0.16));
+  --cp-warn-text: light-dark(#8A5A00, #E6B34D);
+
+  --cp-err-bg: light-dark(#FBECEB, rgba(229, 115, 115, 0.16));
+  --cp-err-text: light-dark(#9B2C2C, #F28B82);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--cp-bg);
+  color: var(--cp-text);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-card {
+  background-color: var(--cp-surface);
+  border: 1px solid var(--cp-border);
+  border-radius: 12px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.cp-btn {
+  border-radius: 8px;
+  font-weight: 500;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+  cursor: pointer;
+}
+
+.cp-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cp-btn-primary {
+  background-color: var(--cp-sage);
+  color: light-dark(#FFFFFF, #121314);
+}
+.cp-btn-primary:hover:not(:disabled) {
+  background-color: var(--cp-sage-hover);
+}
+
+.cp-btn-secondary {
+  background-color: var(--cp-surface);
+  color: var(--cp-text);
+  border: 1px solid var(--cp-border);
+}
+.cp-btn-secondary:hover:not(:disabled) {
+  background-color: var(--cp-surface-2);
+}
+
+.cp-input {
+  background-color: var(--cp-surface);
+  color: var(--cp-text);
+  border: 1px solid var(--cp-border);
+  border-radius: 8px;
+  transition: border-color 140ms ease;
+}
+.cp-input:focus {
+  outline: none;
+  border-color: var(--cp-sage);
+}
+
+dialog::backdrop {
+  background: rgba(18, 19, 20, 0.55);
+  backdrop-filter: blur(2px);
+}
